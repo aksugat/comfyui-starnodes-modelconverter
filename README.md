@@ -14,7 +14,10 @@ Ideogram 4.6 is ideogram-ai's open-weight generation/edit model: a 34-block Next
 transformer that packs `[text, references, image]` into one sequence, conditioned on a 13-layer
 Qwen3-VL-8B tap (53248 dims). ComfyUI 0.48.0 added the architecture (core PR #18322).
 
-The new **Ideogram-4.6** profile reproduces the official `int8_convrot` layout tensor-for-tensor
+The new **Ideogram-4.6** profile is target-format-agnostic: the same blacklist drives `int8`,
+`int8_convrot`, `w8a16`, `w4a8`/`w5a8`/`w6a8`, `nvfp4` and `fp8` — the same 204 modules quantize
+and the same 257 tensors stay BF16. `int8_convrot` is only the format of the official file used as
+the reference. It reproduces that layout tensor-for-tensor
 from the 461-tensor bf16 release: exactly **204** linear weights quantize — each block's
 `attention.qkv`, `attention.o`, `feed_forward.w1/w2/w3` and `adaln_modulation` — while the other
 257 tensors stay BF16: `input_proj`, `llm_cond_norm`/`llm_cond_proj` (the 490 MB 53248→4608
