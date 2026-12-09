@@ -309,6 +309,33 @@
       "fp8_layers": [],
       "preserve_extended_metadata": false
     },
+    "Ideogram-4.6": {
+      "_note": "Ideogram 4.6 (ideogram-ai/Ideogram-4.6-dev-Comfy; ComfyUI 0.48.0 core support, #18322). NextDiT/Lumina2-family single-stream model: 34 blocks, packed [text, references, image] sequence, Qwen3-VL-8B 13-tap conditioning (53248 dims). Reproduces the official int8_convrot layout tensor-for-tensor from the 461-tensor bf16 file: exactly 204 linear weights quantize -- every block's attention.qkv, attention.o, feed_forward.w1/w2/w3 and adaln_modulation -- while the other 257 tensors stay BF16: input_proj, llm_cond_norm/llm_cond_proj (53248->4608, ~490 MB), t_embedding.mlp_in/mlp_out, adaln_proj, both indicator embeddings (embed_image_indicator and the 4.6-only reference_latent_indicator), ref_latent_proj, all q/k RMSNorms and block norms, every bias (including adaln_modulation.bias) and final_layer.linear/final_layer.adaln_modulation. 17.29 GiB BF16 -> ~8.93 GiB int8_convrot (204 I8 weights, 204 F32 per-row [N,1] scales, 204 comfy_quant records; the official file also carries 34 optional attention-backend records this converter does not emit). Traps: final_layer must match unquantized while layers.N.adaln_modulation IS quantized; adaln_proj and adaln_modulation differ by one substring; 4.6 renamed t_embedder->t_embedding and added ref_latent_proj/reference_latent_indicator, so the generic Ideogram-4 profile does not protect them.",
+      "blacklist": [
+        "bias",
+        "norm",
+        "indicator",
+        "input_proj",
+        "llm_cond_proj",
+        "t_embedding",
+        "adaln_proj",
+        "ref_latent_proj",
+        "final_layer"
+      ],
+      "fp8_layers": [],
+      "force_int8_layers": [],
+      "awq_prescale_layers": [],
+      "pruned_extra_blacklist": [],
+      "int8_convrot_layers": [],
+      "int4_convrot_layers": [],
+      "keep_fp32": [],
+      "keep_fp16": [],
+      "w4a8_blacklist": [],
+      "w4a8_keep_fp32": [],
+      "w4a8_keep_fp16": [],
+      "nvfp4_group_size": null,
+      "preserve_extended_metadata": false
+    },
     "Krea-2": {
       "_note": "SingleStreamDiT keys that must stay unquantized to prevent ComfyUI from mis-detecting shapes.",
       "blacklist": [

@@ -1,10 +1,38 @@
-# ⭐ StarNodes Model Converter v1.9
+# ⭐ StarNodes Model Converter v1.9.1
 
 **Quantize, convert, split and inspect diffusion models — inside ComfyUI.**
 
-Profiles for 46 model families, formats from FP32 down to 4-bit, an analyzer that tells you
+Profiles for 50 model families, formats from FP32 down to 4-bit, an analyzer that tells you
 exactly what ended up in the file, and tools to take an all-in-one checkpoint apart or put one
 back together.
+
+---
+
+## 🎉 v1.9.1 — Ideogram 4.6 profile
+
+Ideogram 4.6 is ideogram-ai's open-weight generation/edit model: a 34-block NextDiT/Lumina2-family
+transformer that packs `[text, references, image]` into one sequence, conditioned on a 13-layer
+Qwen3-VL-8B tap (53248 dims). ComfyUI 0.48.0 added the architecture (core PR #18322).
+
+The new **Ideogram-4.6** profile reproduces the official `int8_convrot` layout tensor-for-tensor
+from the 461-tensor bf16 release: exactly **204** linear weights quantize — each block's
+`attention.qkv`, `attention.o`, `feed_forward.w1/w2/w3` and `adaln_modulation` — while the other
+257 tensors stay BF16: `input_proj`, `llm_cond_norm`/`llm_cond_proj` (the 490 MB 53248→4608
+projection), `t_embedding`, `adaln_proj`, both indicator embeddings (including the 4.6-only
+`reference_latent_indicator`), `ref_latent_proj`, all q/k RMSNorms and block norms, every bias and
+`final_layer`. 17.29 GiB BF16 → **8.93 GiB** at `int8_convrot` (204 I8 weights, 204 F32 per-row
+`[N,1]` scales, 204 `comfy_quant` records) — the same tensor set and payload sizes as
+`ideogram_4.6_int8_convrot.safetensors`; the official file additionally carries 34 optional
+attention-backend records, which this converter does not emit.
+
+The profile's `_note` records the naming traps: protect `final_layer` while leaving
+`layers.N.adaln_modulation` quantized, and 4.6 renamed `t_embedder`→`t_embedding` plus added
+`ref_latent_proj`/`reference_latent_indicator` — names the older **Ideogram-4** profile does not
+know. Verified header-for-header against the official file: same 204 quantized modules, same
+scales/dtypes/shapes, same 9,588,121,184 bytes of tensor payload (minus the optional attention
+records). End-to-end on ROCm: the 17.29 GiB bf16 source converts in **37 s** on a 16 GB RX 7800 XT,
+and the converted file renders the repository's `ideogram4.6t2i` workflow (2:3 at 2 MP, 12 steps,
+euler) in 152 s wall time through ComfyUI 0.48.0.
 
 ---
 
@@ -180,7 +208,7 @@ short, convert on `cpu` — slower, same result.
 | `checkpoint` | File from `models/checkpoints` (Checkpoint / AIO modes) |
 | `text_encoder` | File from `models/text_encoders` (Text-Encoder mode) |
 | `vae` | File from `models/vae` (VAE mode) |
-| `model_type` | Architecture profile — 47 available, see [Supported models](#supported-models) |
+| `model_type` | Architecture profile — 50 available, see [Supported models](#supported-models) |
 | `target_format` | See [Target formats](#target-formats) |
 | `device` | `cuda` (fast) or `cpu` (works with any VRAM budget) |
 | `custom_path` | *(optional)* File, shard folder or HF snapshot dir, used with `mode` = Custom Path. Must be inside a ComfyUI model folder (path-traversal guard) |
@@ -321,7 +349,7 @@ NVFP4 and some in INT4 within one file. `target_quant_format` accepts `NVFP4`, `
 
 ## Supported models
 
-49 profiles ship in `models.json`:
+50 profiles ship in `models.json`:
 
 - **Flux**: Flux1 / Flux2, Flux 2 Tight, Flux 3 Klein, Flux 3 Klein MaxQ
 - **Qwen**: Qwen-Image, Qwen-Image W4A8, Qwen-Image-2.1, Qwen-Image-2.1 MaxQ
@@ -335,7 +363,7 @@ NVFP4 and some in INT4 within one file. `target_quant_format` accepts `NVFP4`, `
   (`minimax_h3_image`, MiniMax's 16 MP image model, matches the Comfy-Org int8 ConvRot repack)
 - **MOSS**: MOSS-Image, MOSS-Image MaxQ · **Fibo**: Fibo-2.0-edit-turbo, HQ, MaxQ
 - **BRIA**: RMBG-3.0 (generative alpha matte, Fibo 2.0 edit-turbo base)
-- **SeedVR**: SeedVR (All Versions), SeedVR MaxQ · **Ideogram-4** · **Chroma** · **Anima**
+- **SeedVR**: SeedVR (All Versions), SeedVR MaxQ · **Ideogram-4**, **Ideogram-4.6** · **Chroma** · **Anima**
 - **Ming-Image** · **ERNIE-Image** · **Boogu-Image** · **Lens** · **ACE-Step** · **YuE2**
 - **SDXL (Not NVFP4)**
 - **Text encoders**: Text-Encoder, Text-Encoder HQ, Text-Encoder MaxQ
@@ -436,6 +464,15 @@ MIT — see [LICENSE](LICENSE). Respect the licenses of the models you convert.
 ---
 
 ## Changelog
+
+### v1.9.1 (2026-12-09)
+- 🆕 **Ideogram 4.6 profile** — reproduces the official `ideogram_4.6_int8_convrot` layout from the
+  461-tensor bf16 release (18.56 GB): exactly 204 block linears quantize (`attention.qkv`,
+  `attention.o`, `feed_forward.w1/w2/w3`, `adaln_modulation` in all 34 blocks), the other 257
+  tensors stay BF16, 17.29 GiB → 8.93 GiB. Verified header-for-header: same 204 modules, same
+  scales/dtypes/shapes, same tensor payload bytes. The official file also carries 34 optional
+  attention-backend records this converter does not emit. End-to-end on ROCm: conversion 37 s,
+  and the result renders the t2i workflow at 2 MP / 12 steps in ComfyUI 0.48.0.
 
 ### v1.9 (2026-12-02)
 - 🆕 **Profile variants** — a profile can branch on tensor-name markers
